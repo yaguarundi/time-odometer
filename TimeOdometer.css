@@ -21,7 +21,7 @@ select,
 .detailed-row,
 .current-time,
 .time-offset {
-    font-family: "Helvetica Monospaced W06 Rg", Courier, monospace, Helvetica, Arial;
+    font-family: 'HelveticaMonospacedPro-Rg', Courier, monospace, Helvetica, Arial;
 }
 .container {
     display: flex;
