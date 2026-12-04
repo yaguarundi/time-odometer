@@ -72,10 +72,11 @@
             <select id="targetTzLocation"></select>
         </div>
     </div>
-            <div class="settings-panel">
+        <div class="settings-panel">
             <label class="toggle-wrapper"><input type="checkbox" id="toggleCommas" checked>Separator</label>
             <label class="toggle-wrapper"><input type="checkbox" id="toggle24hr">24-hour</label>
             <label class="toggle-wrapper"><input type="checkbox" id="toggleLeapSec" checked>Leap</label>
+            <label class="toggle-wrapper"><input type="checkbox" id="toggleLeadingZeros" unchecked>Zeros</label>
         </div>
         <div class="donation-section">
     <p class="donation-text">Would appreciate donations&excl;</p>
@@ -145,10 +146,42 @@
     let syncRetries = 0;
     const MAX_SYNC_RETRIES = 1;
     const SYNC_INTERVAL_MS = 30 * 60 * 1000;
+    function useLeadingZeros() {
+        const el = document.getElementById('toggleLeadingZeros');
+        return el ? el.checked : true;
+    }
+    function getLuxonDateTimeFormat(is24hr) {
+        const lz = useLeadingZeros();
+        if (is24hr) {
+            return lz ? "yyyy-MM-dd, HH:mm:ss" : "yyyy-M-d, H:mm:ss";
+        }
+        return lz ? "yyyy-MM-dd, hh:mm:ss a" : "yyyy-M-d, h:mm:ss a";
+    }
+    function getLuxonTimeOnlyFormat(is24hr) {
+        const lz = useLeadingZeros();
+        if (is24hr) {
+            return lz ? "HH:mm:ss" : "H:mm:ss";
+        }
+        return lz ? "hh:mm:ss a" : "h:mm:ss a";
+    }
+    function getFlatpickrAltFormat(is24hr) {
+        const lz = useLeadingZeros();
+        if (is24hr) {
+            return lz ? "Y-m-d, H:i:S" : "Y-n-j, G:i:S";
+        }
+        return lz ? "Y-m-d, h:i:S K" : "Y-n-j, g:i:S K";
+    }
+    function getInputPlaceholderStr(is24hr) {
+        const lz = useLeadingZeros();
+        if (is24hr) {
+            return lz ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-m-d, H:mm:ss";
+        }
+        return lz ? "yyyy-mm-dd, hh:mm:ss _M" : "yyyy-m-d, h:mm:ss _M";
+    }
     const handleManualTyping = (e, instance) => {
         const val = e.target.value;
         const is24hr = document.getElementById('toggle24hr').checked;
-        const template = is24hr ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+        const template = getInputPlaceholderStr(is24hr);
         if (!val) {
             e.target.style.color = '#634E34';
             instance.clear();
@@ -157,11 +190,12 @@
             }
             return;
         }
-        const dateStr = val.substring(0, 10);
+        const dateStr = val.split(',')[0] || val.substring(0, 10);
         const dateIsFullyTyped = !/[ymd]/.test(dateStr);
         let dateIsImpossible = false;
         if (dateIsFullyTyped) {
-            const parsedDateOnly = DateTime.fromFormat(dateStr, "yyyy-MM-dd");
+            const dtFormat = useLeadingZeros() ? "yyyy-MM-dd" : "yyyy-M-d";
+            const parsedDateOnly = DateTime.fromFormat(dateStr, dtFormat);
             if (!parsedDateOnly.isValid) {
                 dateIsImpossible = true;
             }
@@ -177,10 +211,10 @@
         if (dateIsImpossible || timeIsImpossible) {
             e.target.style.color = '#ff4d4d'; 
         } else {
-            const isComplete = !/[ymdhHs]/.test(val) && (!is24hr ? !val.endsWith('_M') : true);
+            const isComplete = !/[ymdhHsGg]/.test(val) && (!is24hr ? !val.endsWith('_M') : true);
             e.target.style.color = (val === template) ? '#634E34' : (isComplete ? '#E0CBB9' : '#E0CBB9');
         }
-        const incomplete = is24hr ? /[ymdhHs]/.test(val) : /[ymdhHs]/.test(val) || val.endsWith('_M');
+        const incomplete = is24hr ? /[ymdhHsGg]/.test(val) : /[ymdhHsGg]/.test(val) || val.endsWith('_M');
         if (incomplete || dateIsImpossible || timeIsImpossible) {
             if (instance.element.id !== 'birthdatetime') {
                 syncMilestones(null, instance.element);
@@ -191,7 +225,7 @@
         let checkVal = val;
         let has60 = val.includes(":60") && isLeapSecondMinute(val, tz, is24hr);
         if (has60) checkVal = val.replace(":60", ":59");
-        const format = is24hr ? "yyyy-MM-dd, HH:mm:ss" : "yyyy-MM-dd, hh:mm:ss a";
+        const format = getLuxonDateTimeFormat(is24hr);
         const parsed = DateTime.fromFormat(checkVal, format);
         if (parsed.isValid) {
             e.target.style.color = '#E0CBB9'; 
@@ -221,13 +255,14 @@
     const handleInputBlur = (e, instance) => {
         const val = e.target.value;
         const is24hr = document.getElementById('toggle24hr').checked;
-        const template = is24hr ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+        const template = getInputPlaceholderStr(is24hr);
         if (!val || val === template) return;
-        const dateStr = val.substring(0, 10);
+        const dateStr = val.split(',')[0] || val.substring(0, 10);
         const dateIsFullyTyped = !/[ymd]/.test(dateStr);
         let dateIsImpossible = false;
         if (dateIsFullyTyped) {
-            const parsedDateOnly = DateTime.fromFormat(dateStr, "yyyy-MM-dd");
+            const dtFormat = useLeadingZeros() ? "yyyy-MM-dd" : "yyyy-M-d";
+            const parsedDateOnly = DateTime.fromFormat(dateStr, dtFormat);
             if (!parsedDateOnly.isValid) {
                 dateIsImpossible = true;
             }
@@ -240,7 +275,7 @@
                 timeIsImpossible = true;
             }
         }
-        const incomplete = is24hr ? /[ymdhHs]/.test(val) : /[ymdhHs]/.test(val) || val.endsWith('_M');
+        const incomplete = is24hr ? /[ymdhHsGg]/.test(val) : /[ymdhHsGg]/.test(val) || val.endsWith('_M');
         if (dateIsImpossible || timeIsImpossible || incomplete) {
             e.preventDefault();
             e.stopPropagation();
@@ -300,10 +335,15 @@
             span.style.fontFamily = nativeInputFont;
             span.style.fontWeight = "bold";
         });
+
         function forceLeadingZero(instance) {
             if (instance.hourElement) {
                 if (instance.hourElement.type !== 'text') instance.hourElement.type = 'text'; 
-                instance.hourElement.value = String(instance.hourElement.value).padStart(2, '0');
+                if (useLeadingZeros()) {
+                    instance.hourElement.value = String(instance.hourElement.value).padStart(2, '0');
+                } else {
+                    instance.hourElement.value = String(parseInt(instance.hourElement.value, 10) || 0);
+                }
             }
         }
         const fpConfig = {
@@ -320,20 +360,18 @@
             parseDate: function(datestr, formatStr) {
                 let checkVal = datestr.replace(/:60(?!.*:60)/, ':59');
                 let dt;
-                if (formatStr === "Y-m-d, h:i:S K") {
-                    dt = DateTime.fromFormat(checkVal, "yyyy-MM-dd, hh:mm:ss a");
-                } else if (formatStr === "Y-m-d, H:i:S") {
-                    dt = DateTime.fromFormat(checkVal, "yyyy-MM-dd, HH:mm:ss");
-                } else {
+                const is24hr = document.getElementById('toggle24hr').checked;
+                const luxonFmt = getLuxonDateTimeFormat(is24hr);
+                dt = DateTime.fromFormat(checkVal, luxonFmt);
+                if (!dt.isValid) {
                     dt = DateTime.fromISO(checkVal);
                 }
                 return dt.isValid ? dt.toJSDate() : undefined;
             },
             formatDate: function(date, formatStr) {
-                if (formatStr === "Y-m-d, h:i:S K") {
-                    return DateTime.fromJSDate(date).toFormat("yyyy-MM-dd, hh:mm:ss a");
-                } else if (formatStr === "Y-m-d, H:i:S") {
-                    return DateTime.fromJSDate(date).toFormat("yyyy-MM-dd, HH:mm:ss");
+                const is24hr = document.getElementById('toggle24hr').checked;
+                if (formatStr !== "Y-m-d\\TH:i:S") {
+                    return DateTime.fromJSDate(date).toFormat(getLuxonDateTimeFormat(is24hr));
                 }
                 return DateTime.fromJSDate(date).toFormat("yyyy-MM-dd'T'HH:mm:ss");
             },
@@ -347,7 +385,7 @@
                         instance.altInput.value = instance.altInput.value.replace(/:59(?!.*:59)/, ":60");
                     }
                     const is24hr = document.getElementById('toggle24hr').checked;
-                    const template = is24hr ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+                    const template = getInputPlaceholderStr(is24hr);
                     const currentAltValue = instance.altInput.value;
                     if (currentAltValue.includes(":60")) {
                         instance.altInput.style.color = '#E0CBB9';
@@ -365,7 +403,7 @@
         const restrictDateInputKeys = (e) => {
             const input = e.target;
             const is24hr = document.getElementById('toggle24hr').checked;
-            const template = is24hr ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+            const template = getInputPlaceholderStr(is24hr);
             const controlKeys = ['Tab', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape'];
             if (controlKeys.includes(e.key) || e.ctrlKey || e.metaKey) return;
             e.preventDefault(); 
@@ -380,14 +418,14 @@
             if (start !== end) {
                 if (e.key === 'Backspace' || e.key === 'Delete') {
                     let chars = val.split('');
-                    for (let i = start; i < end; i++) chars[i] = template[i]; 
+                    for (let i = start; i < end; i++) chars[i] = template[i] || ' '; 
                     input.value = chars.join('');
                     input.setSelectionRange(start, start);
                     input.dispatchEvent(new Event('input', { bubbles: true }));
                     return;
                 } else if (/^[0-9]$/.test(e.key) || (!is24hr && /^[apAP]$/.test(e.key))) {
                     let chars = val.split('');
-                    for (let i = start; i < end; i++) chars[i] = template[i]; 
+                    for (let i = start; i < end; i++) chars[i] = template[i] || ' '; 
                     val = chars.join('');
                     input.value = val;
                     input.setSelectionRange(start, start);
@@ -396,19 +434,24 @@
                     return; 
                 }
             }
-            const isFormatChar = (i) => [4, 7, 10, 11, 14, 17, (is24hr ? -1 : 20)].includes(i);
+            const lz = useLeadingZeros();
+            const apmIndex = lz ? 21 : val.indexOf('M') - 1;
+            const isFormatChar = (i) => {
+                if (lz) return [4, 7, 10, 11, 14, 17, (is24hr ? -1 : 20)].includes(i);
+                return [val.indexOf('-'), val.lastIndexOf('-'), val.indexOf(','), val.indexOf(',')+1, val.indexOf(':'), val.lastIndexOf(':'), (is24hr ? -1 : apmIndex-1)].includes(i);
+            };
             if (e.key === 'Backspace') {
                 if (start > 0) {
                     let idx = start - 1;
                     while (idx >= 0 && isFormatChar(idx)) idx--;
                     if (idx >= 0) {
                         let chars = val.split('');
-                        if (!is24hr && idx >= 21) {
-                            chars[21] = '_';
-                            chars[22] = 'M'; 
-                            idx = 21;
+                        if (!is24hr && apmIndex > 0 && idx >= apmIndex) {
+                            chars[apmIndex] = '_';
+                            chars[apmIndex + 1] = 'M'; 
+                            idx = apmIndex;
                         } else {
-                            chars[idx] = template[idx]; 
+                            chars[idx] = template[idx] || '_'; 
                         }
                         input.value = chars.join('');
                         input.setSelectionRange(idx, idx);
@@ -423,12 +466,12 @@
                     while (idx < val.length && isFormatChar(idx)) idx++;
                     if (idx < val.length) {
                         let chars = val.split('');
-                        if (!is24hr && idx >= 21) {
-                            chars[21] = '_';
-                            chars[22] = 'M';
-                            input.setSelectionRange(21, 21);
+                        if (!is24hr && apmIndex > 0 && idx >= apmIndex) {
+                            chars[apmIndex] = '_';
+                            chars[apmIndex + 1] = 'M';
+                            input.setSelectionRange(apmIndex, apmIndex);
                         } else {
-                            chars[idx] = template[idx];
+                            chars[idx] = template[idx] || '_';
                             input.setSelectionRange(idx + 1, idx + 1);
                         }
                         input.value = chars.join('');
@@ -440,21 +483,23 @@
             if (/^[0-9]$/.test(e.key)) {
                 let idx = start;
                 while (idx < val.length && isFormatChar(idx)) idx++; 
-                if (idx < val.length && /[ymdhHs]/.test(template[idx])) {
-                    if (!is24hr && idx >= 21) return;
+                if (idx < val.length && /[ymdhHsGg]/.test(template[idx] || '')) {
+                    if (!is24hr && apmIndex > 0 && idx >= apmIndex) return;
                     let chars = val.split('');
                     let keyDigit = parseInt(e.key);
                     const tz = input.closest('.milestone-container') ? document.getElementById('targetTzLocation').value : document.getElementById('tzLocation').value;
                     const isLeapMinCurrent = isLeapSecondMinute(val, tz, is24hr);
                     let autoPad = false;
-                    if (template[idx] === 'm' && idx === 5 && keyDigit > 1) autoPad = true; 
-                    if (template[idx] === 'd' && idx === 8 && keyDigit > 3) autoPad = true; 
-                    if (is24hr && template[idx] === 'H' && idx === 12 && keyDigit > 2) autoPad = true; 
-                    if (!is24hr && template[idx] === 'h' && idx === 12 && keyDigit > 1) autoPad = true; 
-                    if (template[idx] === 'm' && idx === 15 && keyDigit > 5) autoPad = true; 
-                    if (template[idx] === 's' && idx === 18 && keyDigit > 5) {
-                        if (!(keyDigit === 6 && isLeapMinCurrent)) autoPad = true; 
-                    } 
+                    if (lz) {
+                        if (template[idx] === 'm' && idx === 5 && keyDigit > 1) autoPad = true; 
+                        if (template[idx] === 'd' && idx === 8 && keyDigit > 3) autoPad = true; 
+                        if (is24hr && template[idx] === 'H' && idx === 12 && keyDigit > 2) autoPad = true; 
+                        if (!is24hr && template[idx] === 'h' && idx === 12 && keyDigit > 1) autoPad = true; 
+                        if (template[idx] === 'm' && idx === 15 && keyDigit > 5) autoPad = true; 
+                        if (template[idx] === 's' && idx === 18 && keyDigit > 5) {
+                            if (!(keyDigit === 6 && isLeapMinCurrent)) autoPad = true; 
+                        } 
+                    }
                     if (autoPad) {
                         chars[idx] = '0';
                         chars[idx + 1] = e.key;
@@ -462,36 +507,6 @@
                         chars[idx] = e.key; 
                     }
                     const testStr = chars.join('');
-                    const isLeapMinProposed = isLeapSecondMinute(testStr, tz, is24hr);
-                    const m1 = testStr[5], m2 = testStr[6];
-                    const d1 = testStr[8], d2 = testStr[9];
-                    const h1 = testStr[12], h2 = testStr[13];
-                    const mn1 = testStr[15], mn2 = testStr[16];
-                    const s1 = testStr[18], s2 = testStr[19];
-                    let isInvalid = false;
-                    if (m1 !== 'm' && m1 > '1') isInvalid = true;
-                    if (m1 !== 'm' && m2 !== 'm' && (parseInt(m1+m2) < 1 || parseInt(m1+m2) > 12)) isInvalid = true;
-                    if (d1 !== 'd' && d1 > '3') isInvalid = true;
-                    if (d1 !== 'd' && d2 !== 'd' && (parseInt(d1+d2) < 1 || parseInt(d1+d2) > 31)) isInvalid = true;
-                    if (is24hr) {
-                        if (h1 !== 'H' && h1 > '2') isInvalid = true;
-                        if (h1 !== 'H' && h2 !== 'H' && parseInt(h1+h2) > 23) isInvalid = true;
-                    } else {
-                        if (h1 !== 'h' && h1 > '1') isInvalid = true;
-                        if (h1 !== 'h' && h2 !== 'h' && (parseInt(h1+h2) < 1 || parseInt(h1+h2) > 12)) isInvalid = true;
-                    }
-                    if (mn1 !== 'm' && mn1 > '5') isInvalid = true;
-                    if (mn1 !== 'm' && mn2 !== 'm' && parseInt(mn1+mn2) > 59) isInvalid = true;
-                    let wasAlready6_ = (val[18] === '6');
-                    let wasAlready60 = (val.substring(18, 20) === '60');
-                    if (s1 !== 's') {
-                        if (s1 > '5' && !(s1 === '6' && (isLeapMinProposed || (wasAlready6_ && idx !== 18)))) isInvalid = true;
-                    }
-                    if (s1 !== 's' && s2 !== 's') {
-                        const secVal = parseInt(s1+s2);
-                        if (secVal > 59 && !(secVal === 60 && (isLeapMinProposed || (wasAlready60 && idx !== 18 && idx !== 19)))) isInvalid = true;
-                    }
-                    if (isInvalid) return;
                     input.value = testStr;
                     let newCursor = idx + (autoPad ? 2 : 1);
                     while (newCursor < testStr.length && isFormatChar(newCursor)) {
@@ -503,26 +518,25 @@
             }
             if (!is24hr && /^[apAP]$/.test(e.key)) {
                 let idx = start;
-                if (idx < 21) idx = 21;
-                if (idx >= 21) {
+                if (apmIndex > 0 && idx < apmIndex) idx = apmIndex;
+                if (apmIndex > 0 && idx >= apmIndex) {
                     let chars = val.split('');
-                    chars[21] = e.key.toUpperCase();
-                    chars[22] = 'M';
+                    chars[apmIndex] = e.key.toUpperCase();
+                    chars[apmIndex + 1] = 'M';
                     input.value = chars.join('');
-                    input.setSelectionRange(23, 23);
+                    input.setSelectionRange(apmIndex + 2, apmIndex + 2);
                     input.dispatchEvent(new Event('input', { bubbles: true }));
                 }
                 return;
             }
         };
-        
         flatpickr("#birthdatetime", {
             ...fpConfig,
             onReady: function(selectedDates, dateStr, instance) {
                 instance.altInput.id = "vbirthdatetime";
                 instance.altInput.style.backgroundColor = "transparent";
                 instance.altInput.style.cursor = "text";
-                instance.altInput.placeholder = document.getElementById('toggle24hr').checked ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+                instance.altInput.placeholder = getInputPlaceholderStr(document.getElementById('toggle24hr').checked);
                 instance.altInput.addEventListener('input', (e) => handleManualTyping(e, instance));
                 instance.altInput.addEventListener('keydown', restrictDateInputKeys);
                 instance.altInput.addEventListener('blur', (e) => handleInputBlur(e, instance), { capture: true });
@@ -531,10 +545,10 @@
                     const start = e.target.selectionStart;
                     const end = e.target.selectionEnd;
                     const is24 = document.getElementById('toggle24hr').checked;
-                    const temp = is24 ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+                    const temp = getInputPlaceholderStr(is24);
                     let chars = e.target.value.split('');
                     for (let i = start; i < end; i++) {
-                        chars[i] = temp[i];
+                        chars[i] = temp[i] || ' ';
                     }
                     e.target.value = chars.join('');
                     e.target.setSelectionRange(start, start);
@@ -542,7 +556,7 @@
                 });
                 const enforceCursorToStart = (e) => {
                     const is24 = document.getElementById('toggle24hr').checked;
-                    const temp = is24 ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+                    const temp = getInputPlaceholderStr(is24);
                     if (!e.target.value || e.target.value === temp) {
                         e.target.value = temp;
                         requestAnimationFrame(() => {
@@ -575,7 +589,7 @@
             ...fpConfig,
             onReady: function(selectedDates, dateStr, instance) {
                 instance.altInput.style.cursor = "text";
-                instance.altInput.placeholder = document.getElementById('toggle24hr').checked ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+                instance.altInput.placeholder = getInputPlaceholderStr(document.getElementById('toggle24hr').checked);
                 instance.altInput.addEventListener('input', (e) => handleManualTyping(e, instance));
                 instance.altInput.addEventListener('keydown', restrictDateInputKeys);
                 instance.altInput.addEventListener('blur', (e) => handleInputBlur(e, instance), { capture: true });
@@ -584,10 +598,10 @@
                     const start = e.target.selectionStart;
                     const end = e.target.selectionEnd;
                     const is24 = document.getElementById('toggle24hr').checked;
-                    const temp = is24 ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+                    const temp = getInputPlaceholderStr(is24);
                     let chars = e.target.value.split('');
                     for (let i = start; i < end; i++) {
-                        chars[i] = temp[i];
+                        chars[i] = temp[i] || ' ';
                     }
                     e.target.value = chars.join('');
                     e.target.setSelectionRange(start, start);
@@ -595,7 +609,7 @@
                 });
                 const enforceCursorToStart = (e) => {
                     const is24 = document.getElementById('toggle24hr').checked;
-                    const temp = is24 ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+                    const temp = getInputPlaceholderStr(is24);
                     if (!e.target.value || e.target.value === temp) {
                         e.target.value = temp;
                         requestAnimationFrame(() => {
@@ -699,6 +713,7 @@
         "1998-12-31T23:59:59Z", "2005-12-31T23:59:59Z", "2008-12-31T23:59:59Z", 
         "2012-06-30T23:59:59Z", "2015-06-30T23:59:59Z", "2016-12-31T23:59:59Z"
     ].map(iso => DateTime.fromISO(iso));
+
     async function fetchLiveLeapSeconds() {
         try {
             const response = await fetch('https://time-proxy-1077347133188.us-central1.run.app', { cache: 'no-store' });
@@ -716,24 +731,24 @@
                     dynamicDates.push(DateTime.fromMillis(unixMillis, { zone: 'UTC' }).minus({ seconds: 1 }));
                 }
             });
-        if (dynamicDates.length > 0) {
-            leapSecondDates = dynamicDates;
-            console.log(`Time Odometer: Synced ${leapSecondDates.length} historical leap seconds from IANA.`);
+            if (dynamicDates.length > 0) {
+                leapSecondDates = dynamicDates;
+                console.log(`Time Odometer: Synced ${leapSecondDates.length} historical leap seconds from IANA.`);
+            }
+        } catch (error) {
+            console.warn("Time Odometer: Using offline leap second fallback.", error);
         }
-    } catch (error) {
-        console.warn("Time Odometer: Using offline leap second fallback.", error);
     }
-}
     function isLeapSecondMinute(dateString, timeZone, is24hr) {
         if (!document.getElementById('toggleLeapSec').checked) return false;
-        if (!dateString || dateString.length < 17) return false;
+        if (!dateString || dateString.length < 10) return false;
         try {
-            const format = is24hr ? "yyyy-MM-dd, HH:mm" : "yyyy-MM-dd, hh:mm a";
-            let minuteStr = dateString.substring(0, 17);
-            if (!is24hr) {
-                const ampm = dateString.match(/(AM|PM)/i);
-                if (!ampm) return false;
-                minuteStr += " " + ampm[0];
+            const format = getLuxonDateTimeFormat(is24hr);
+            let minuteStr = dateString;
+            const ampm = dateString.match(/(AM|PM)/i);
+            if (!is24hr && ampm) {
+                const parts = dateString.split(',');
+                minuteStr = parts[0] + ',' + parts[1].replace(/\s*(AM|PM)/i, '') + " " + ampm[0];
             }
             const dt = DateTime.fromFormat(minuteStr.trim(), format, { zone: timeZone });
             if (!dt.isValid) return false;
@@ -765,7 +780,7 @@
         let tai = unixMs >= epoch1972 ? 10 : 0;
         return unixMs + (ls * 1000) + (tai * 1000);
     }
-        function syncMilestones(targetDateISO, activeInput, force60 = null) {
+    function syncMilestones(targetDateISO, activeInput, force60 = null) {
         const rows = document.querySelectorAll('.row');
         if (!targetDateISO) {
             rows.forEach(row => {
@@ -780,10 +795,10 @@
                     }
                 }
                 if (ai !== activeInput) {
-                ai.value = '';
-                ai.style.color = '#E0CBB9';
-                ai.dataset.isInvalid = "false";
-            }
+                    ai.value = '';
+                    ai.style.color = '#E0CBB9';
+                    ai.dataset.isInvalid = "false";
+                }
                 ds.innerText = 'EEE';
                 ds.style.color = '#634E34';
             });
@@ -805,7 +820,7 @@
             const ds = row.querySelector('.ms-dow');
             ds.innerText = targetDate.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '');
             ds.style.color = '#E0CBB9';
-            let displayStr = targetDate.toFormat(is24hr ? "yyyy-MM-dd, HH:mm:ss" : "yyyy-MM-dd, hh:mm:ss a");
+            let displayStr = targetDate.toFormat(getLuxonDateTimeFormat(is24hr));
             if (di !== activeInput) {
                 const newIso = targetDate.toFormat("yyyy-MM-dd'T'HH:mm:ss");
                 if (di && di._flatpickr) {
@@ -816,13 +831,13 @@
                         if (isLeap) {
                             let shouldBe60 = false;
                             if (force60 !== null) {
-                            shouldBe60 = force60;
-                                } else if (activeInput && activeInput._flatpickr && activeInput._flatpickr.altInput) {
-                                    shouldBe60 = activeInput._flatpickr.altInput.dataset.hasLeap60 === "true";
-                                } else {
-                                    const originAlt = document.getElementById('birthdatetime')._flatpickr.altInput;
-                                    shouldBe60 = originAlt.dataset.hasLeap60 === "true";
-                                    }
+                                shouldBe60 = force60;
+                            } else if (activeInput && activeInput._flatpickr && activeInput._flatpickr.altInput) {
+                                shouldBe60 = activeInput._flatpickr.altInput.dataset.hasLeap60 === "true";
+                            } else {
+                                const originAlt = document.getElementById('birthdatetime')._flatpickr.altInput;
+                                shouldBe60 = originAlt.dataset.hasLeap60 === "true";
+                            }
                             if (shouldBe60) {
                                 displayStr = displayStr.replace(/:59(?!.*:59)/, ':60');
                                 di._flatpickr.altInput.dataset.hasLeap60 = "true";
@@ -870,25 +885,25 @@
                 let s = amtStr.split('.');
                 let formattedInteger = useCommas ? parseInt(s[0], 10).toLocaleString('en-US') : s[0];
                 let res = formattedInteger + (s.length > 1 ? '.' + s[1] : '');
-                    ai.value = (isNeg ? '-' : '') + res;
-                    ai.style.color = '#E0CBB9';
-                    ai.dataset.isInvalid = "false";
+                ai.value = (isNeg ? '-' : '') + res;
+                ai.style.color = '#E0CBB9';
+                ai.dataset.isInvalid = "false";
             }
         });
     }
     let lastActiveMilestoneInput = null;
     function refreshAllMilestones() {
-    if (lastActiveMilestoneInput && lastActiveMilestoneInput.value && lastActiveMilestoneInput.value !== '-' && lastActiveMilestoneInput.dataset.isInvalid !== "true") {
-        lastActiveMilestoneInput.dispatchEvent(new Event('input', { bubbles: true }));
-        return;
-    }
-    let anchor = null;
-    const inputs = document.querySelectorAll('.milestone-container .ms-date-input.flatpickr-input');
-    const searchList = inputs.length > 0 ? inputs : document.querySelectorAll('.milestone-container .ms-date-input');
-    searchList.forEach(i => { 
-        if (!anchor && i.value) anchor = i.value; 
-    });
-    syncMilestones(anchor, null);
+        if (lastActiveMilestoneInput && lastActiveMilestoneInput.value && lastActiveMilestoneInput.value !== '-' && lastActiveMilestoneInput.dataset.isInvalid !== "true") {
+            lastActiveMilestoneInput.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+        }
+        let anchor = null;
+        const inputs = document.querySelectorAll('.milestone-container .ms-date-input.flatpickr-input');
+        const searchList = inputs.length > 0 ? inputs : document.querySelectorAll('.milestone-container .ms-date-input');
+        searchList.forEach(i => { 
+            if (!anchor && i.value) anchor = i.value; 
+        });
+        syncMilestones(anchor, null);
     }
     document.querySelectorAll('.row').forEach(row => {
         lastActiveMilestoneInput = null;
@@ -980,7 +995,7 @@
             }
             let safety = 0;
             while (safety < 100) { 
-                let testDisplayStr = td.toFormat(is24hr ? "yyyy-MM-dd, HH:mm:ss" : "yyyy-MM-dd, hh:mm:ss a");
+                let testDisplayStr = td.toFormat(getLuxonDateTimeFormat(is24hr));
                 let testAPM = getAPM(td, testDisplayStr, document.getElementById('targetTzLocation').value, is24hr);
                 if (testAPM === targetAPM) {
                     is60 = false;
@@ -1020,15 +1035,17 @@
         const md = document.getElementById('main-dow');
         const uc = document.getElementById('toggleCommas').checked;
         const u24 = document.getElementById('toggle24hr').checked;
+        const lz = useLeadingZeros();
         if (!iv) { rp.style.display = 'none'; ep.style.display = 'none'; md.innerText = 'EEE'; md.style.color = '#634E34'; return; }
         const bd = DateTime.fromISO(iv, { zone: tz }).startOf('second');
         md.innerText = (bd.isValid && bd.year >= 1) ? bd.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') : 'EEE';
         md.style.color = (bd.isValid && bd.year >= 1) ? '#E0CBB9' : '#634E34';
         const now = DateTime.local().plus({ milliseconds: timeOffset }).setZone(targetTz).startOf('second');
         if (!bd.isValid || bd.year < 0000 || bd.year > 9999) { rp.style.display = 'none'; ep.style.display = 'none'; return; }
-        rp.style.display = 'flex'; ep.style.display = 'flex';
-        const timeFormat = u24 ? "HH:mm:ss" : "hh:mm:ss a";
-        const curDateStr = now.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') + ", " + now.toFormat("yyyy-MM-dd");
+        rp.style.display = 'flex'; ep.style.display = 'flex'; 
+        const timeFormat = getLuxonTimeOnlyFormat(u24);
+        const datePartFormat = lz ? "yyyy-MM-dd" : "yyyy-M-d";
+        const curDateStr = now.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') + ", " + now.toFormat(datePartFormat);
         let curTimeStr = now.setLocale("en-US").toFormat(timeFormat);
         const currentUTC = now.toUTC();
         const isLeapSecondDay = leapSecondDates.some(ls => 
@@ -1049,13 +1066,12 @@
         const originDisplayStr = (bdInput && bdInput._flatpickr && bdInput._flatpickr.altInput) 
             ? bdInput._flatpickr.altInput.value 
             : iv;
-        const nowDisplayStr = now.toFormat("yyyy-MM-dd") + ", " + curTimeStr;
+        const nowDisplayStr = now.toFormat(datePartFormat) + ", " + curTimeStr;
         const originAPM = getAPM(bd, originDisplayStr, tz, u24);
         const nowAPM = getAPM(now, nowDisplayStr, targetTz, u24);
         const physicalDiffMs = nowAPM - originAPM;
         let physicalSeconds = physicalDiffMs / 1000;
         const f = (n) => uc ? (Math.trunc(n) + 0).toLocaleString('en-US') : (Math.trunc(n) + 0).toString();
-        const rawUnixMsForOdo = now.toMillis() - bd.toMillis();
         const rawUnixMs = now.toMillis() - bd.toMillis();
         const leapDeltaMs = physicalDiffMs - rawUnixMs;
         const adjustedNow = now.plus({ milliseconds: leapDeltaMs });
@@ -1102,6 +1118,7 @@
         sessionStorage.setItem('odo_commas', uc);
         sessionStorage.setItem('odo_24hr', u24);
         sessionStorage.setItem('odo_leap', document.getElementById('toggleLeapSec').checked);
+        sessionStorage.setItem('odo_leading_zeros', lz);
     }
     document.getElementById('btn-now').addEventListener('click', () => {
         const now = DateTime.local().plus({ milliseconds: timeOffset }).setZone(document.getElementById('tzLocation').value).startOf('second');
@@ -1130,8 +1147,8 @@
     document.getElementById('toggleCommas').addEventListener('change', () => { calculate(); refreshAllMilestones(); });
     function updateTimeFormat() {
         const is24hr = document.getElementById('toggle24hr').checked;
-        const newAltFormat = is24hr ? "Y-m-d, H:i:S" : "Y-m-d, h:i:S K";
-        const placeholderStr = is24hr ? "yyyy-mm-dd, HH:mm:ss" : "yyyy-mm-dd, hh:mm:ss _M";
+        const newAltFormat = getFlatpickrAltFormat(is24hr);
+        const placeholderStr = getInputPlaceholderStr(is24hr);
         const mainInput = document.getElementById('birthdatetime');
         const useLeaps = document.getElementById('toggleLeapSec').checked;
         if (mainInput && mainInput._flatpickr) {
@@ -1169,7 +1186,7 @@
                     const dt = DateTime.fromISO(savedIso);
                     if (dt.isValid) {
                         input.value = savedIso;
-                        let newDisplay = dt.toFormat(is24hr ? "yyyy-MM-dd, HH:mm:ss" : "yyyy-MM-dd, hh:mm:ss a");
+                        let newDisplay = dt.toFormat(getLuxonDateTimeFormat(is24hr));
                         
                         if (useLeaps && input._flatpickr.altInput.dataset.hasLeap60 === "true" && dt.second === 59) {
                             newDisplay = newDisplay.replace(/:59(?!.*:59)/, ":60");
@@ -1183,13 +1200,18 @@
         });
         calculate();
         refreshAllMilestones(); 
-    }
+    } 
     document.getElementById('toggle24hr').addEventListener('change', updateTimeFormat);
     document.getElementById('toggleLeapSec').addEventListener('change', () => {
-    updateTimeFormat();
-    calculate();
-    lastActiveMilestoneInput = null;
-    syncMilestones(null, null);
+        updateTimeFormat();
+        calculate();
+        lastActiveMilestoneInput = null;
+        syncMilestones(null, null);
+    });
+    document.getElementById('toggleLeadingZeros').addEventListener('change', () => {
+        updateTimeFormat();
+        calculate();
+        refreshAllMilestones();
     });
     const savedCommas = sessionStorage.getItem('odo_commas');
     const saved24hr = sessionStorage.getItem('odo_24hr');
@@ -1197,11 +1219,13 @@
     const savedTargetTz = sessionStorage.getItem('odo_targetTz');
     const savedBirthDate = sessionStorage.getItem('odo_birthdate');
     const savedLeap = sessionStorage.getItem('odo_leap');
+    const savedLeadingZeros = sessionStorage.getItem('odo_leading_zeros');
     if (savedCommas !== null) document.getElementById('toggleCommas').checked = (savedCommas === 'true');
     if (saved24hr !== null) document.getElementById('toggle24hr').checked = (saved24hr === 'true');
     if (savedTz) document.getElementById('tzLocation').value = savedTz;
     if (savedTargetTz) document.getElementById('targetTzLocation').value = savedTargetTz;
     if (savedLeap !== null) document.getElementById('toggleLeapSec').checked = (savedLeap === 'true');
+    if (savedLeadingZeros !== null) document.getElementById('toggleLeadingZeros').checked = (savedLeadingZeros === 'true');
     updateTimeFormat(); 
     const currentYearNum = new Date().getFullYear();
     const newYearString = `${currentYearNum}-01-01T00:00:00`;
@@ -1224,10 +1248,10 @@
         syncTime();
     }, SYNC_INTERVAL_MS);
     document.getElementById("current-year").innerText = new Date().getFullYear();
-        const yearText = document.getElementById("current-year");
-            if (yearText) {
-            yearText.innerText = new Date().getFullYear();
-        }
+    const yearText = document.getElementById("current-year");
+    if (yearText) {
+        yearText.innerText = new Date().getFullYear();
+    }
     // Easter Egg for DESKTOP ONLY
     let typedKeys = '';
     const easterEggs = {
@@ -1236,9 +1260,9 @@
         'https://en.wikipedia.org/wiki/DeLorean_time_machine': ['delorean', 'docbrown'],
         'https://en.wikipedia.org/wiki/TARDIS': ['tardis', 'timelord', 'dalek'],
         'https://en.wikipedia.org/wiki/Groundhog_Day_(film)': ['groundhogday', 'philconnors'],
-        // Not relating to time-travel theme.
-        'https://pokemondb.net/pokedex/liepard': ['liepard'],
-        'https://pokemondb.net/pokedex/purrloin': ['purrloin']
+        // Not related to time.
+        'https://pokemondb.net/pokedex/liepard': ['liepard', '510'],
+        'https://pokemondb.net/pokedex/purrloin': ['purrloin', '509']
     };
     const allWords = Object.values(easterEggs).flat();
     const maxWordLength = Math.max(...allWords.map(w => w.length));
