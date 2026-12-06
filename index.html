@@ -72,10 +72,11 @@
             <select id="targetTzLocation"></select>
         </div>
     </div>
-            <div class="settings-panel">
+        <div class="settings-panel">
             <label class="toggle-wrapper"><input type="checkbox" id="toggleCommas" checked>Separator</label>
             <label class="toggle-wrapper"><input type="checkbox" id="toggle24hr">24-hour</label>
             <label class="toggle-wrapper"><input type="checkbox" id="toggleLeapSec" checked>Leap</label>
+            <label class="toggle-wrapper"><input type="checkbox" id="toggleLeadingZeros">Zeros (current)</label>
         </div>
         <div class="donation-section">
     <p class="donation-text">Would appreciate donations&excl;</p>
@@ -716,14 +717,14 @@
                     dynamicDates.push(DateTime.fromMillis(unixMillis, { zone: 'UTC' }).minus({ seconds: 1 }));
                 }
             });
-        if (dynamicDates.length > 0) {
-            leapSecondDates = dynamicDates;
-            console.log(`Time Odometer: Synced ${leapSecondDates.length} historical leap seconds from IANA.`);
+            if (dynamicDates.length > 0) {
+                leapSecondDates = dynamicDates;
+                console.log(`Time Odometer: Synced ${leapSecondDates.length} historical leap seconds from IANA.`);
+            }
+        } catch (error) {
+            console.warn("Time Odometer: Using offline leap second fallback.", error);
         }
-    } catch (error) {
-        console.warn("Time Odometer: Using offline leap second fallback.", error);
     }
-}
     function isLeapSecondMinute(dateString, timeZone, is24hr) {
         if (!document.getElementById('toggleLeapSec').checked) return false;
         if (!dateString || dateString.length < 17) return false;
@@ -765,7 +766,7 @@
         let tai = unixMs >= epoch1972 ? 10 : 0;
         return unixMs + (ls * 1000) + (tai * 1000);
     }
-        function syncMilestones(targetDateISO, activeInput, force60 = null) {
+    function syncMilestones(targetDateISO, activeInput, force60 = null) {
         const rows = document.querySelectorAll('.row');
         if (!targetDateISO) {
             rows.forEach(row => {
@@ -780,10 +781,10 @@
                     }
                 }
                 if (ai !== activeInput) {
-                ai.value = '';
-                ai.style.color = '#E0CBB9';
-                ai.dataset.isInvalid = "false";
-            }
+                    ai.value = '';
+                    ai.style.color = '#E0CBB9';
+                    ai.dataset.isInvalid = "false";
+                }
                 ds.innerText = 'EEE';
                 ds.style.color = '#634E34';
             });
@@ -816,13 +817,13 @@
                         if (isLeap) {
                             let shouldBe60 = false;
                             if (force60 !== null) {
-                            shouldBe60 = force60;
-                                } else if (activeInput && activeInput._flatpickr && activeInput._flatpickr.altInput) {
-                                    shouldBe60 = activeInput._flatpickr.altInput.dataset.hasLeap60 === "true";
-                                } else {
-                                    const originAlt = document.getElementById('birthdatetime')._flatpickr.altInput;
-                                    shouldBe60 = originAlt.dataset.hasLeap60 === "true";
-                                    }
+                                shouldBe60 = force60;
+                            } else if (activeInput && activeInput._flatpickr && activeInput._flatpickr.altInput) {
+                                shouldBe60 = activeInput._flatpickr.altInput.dataset.hasLeap60 === "true";
+                            } else {
+                                const originAlt = document.getElementById('birthdatetime')._flatpickr.altInput;
+                                shouldBe60 = originAlt.dataset.hasLeap60 === "true";
+                            }
                             if (shouldBe60) {
                                 displayStr = displayStr.replace(/:59(?!.*:59)/, ':60');
                                 di._flatpickr.altInput.dataset.hasLeap60 = "true";
@@ -870,25 +871,25 @@
                 let s = amtStr.split('.');
                 let formattedInteger = useCommas ? parseInt(s[0], 10).toLocaleString('en-US') : s[0];
                 let res = formattedInteger + (s.length > 1 ? '.' + s[1] : '');
-                    ai.value = (isNeg ? '-' : '') + res;
-                    ai.style.color = '#E0CBB9';
-                    ai.dataset.isInvalid = "false";
+                ai.value = (isNeg ? '-' : '') + res;
+                ai.style.color = '#E0CBB9';
+                ai.dataset.isInvalid = "false";
             }
         });
     }
     let lastActiveMilestoneInput = null;
     function refreshAllMilestones() {
-    if (lastActiveMilestoneInput && lastActiveMilestoneInput.value && lastActiveMilestoneInput.value !== '-' && lastActiveMilestoneInput.dataset.isInvalid !== "true") {
-        lastActiveMilestoneInput.dispatchEvent(new Event('input', { bubbles: true }));
-        return;
-    }
-    let anchor = null;
-    const inputs = document.querySelectorAll('.milestone-container .ms-date-input.flatpickr-input');
-    const searchList = inputs.length > 0 ? inputs : document.querySelectorAll('.milestone-container .ms-date-input');
-    searchList.forEach(i => { 
-        if (!anchor && i.value) anchor = i.value; 
-    });
-    syncMilestones(anchor, null);
+        if (lastActiveMilestoneInput && lastActiveMilestoneInput.value && lastActiveMilestoneInput.value !== '-' && lastActiveMilestoneInput.dataset.isInvalid !== "true") {
+            lastActiveMilestoneInput.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+        }
+        let anchor = null;
+        const inputs = document.querySelectorAll('.milestone-container .ms-date-input.flatpickr-input');
+        const searchList = inputs.length > 0 ? inputs : document.querySelectorAll('.milestone-container .ms-date-input');
+        searchList.forEach(i => { 
+            if (!anchor && i.value) anchor = i.value; 
+        });
+        syncMilestones(anchor, null);
     }
     document.querySelectorAll('.row').forEach(row => {
         lastActiveMilestoneInput = null;
@@ -1020,6 +1021,7 @@
         const md = document.getElementById('main-dow');
         const uc = document.getElementById('toggleCommas').checked;
         const u24 = document.getElementById('toggle24hr').checked;
+        const lz = document.getElementById('toggleLeadingZeros').checked;
         if (!iv) { rp.style.display = 'none'; ep.style.display = 'none'; md.innerText = 'EEE'; md.style.color = '#634E34'; return; }
         const bd = DateTime.fromISO(iv, { zone: tz }).startOf('second');
         md.innerText = (bd.isValid && bd.year >= 1) ? bd.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') : 'EEE';
@@ -1027,9 +1029,16 @@
         const now = DateTime.local().plus({ milliseconds: timeOffset }).setZone(targetTz).startOf('second');
         if (!bd.isValid || bd.year < 0000 || bd.year > 9999) { rp.style.display = 'none'; ep.style.display = 'none'; return; }
         rp.style.display = 'flex'; ep.style.display = 'flex';
-        const timeFormat = u24 ? "HH:mm:ss" : "hh:mm:ss a";
-        const curDateStr = now.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') + ", " + now.toFormat("yyyy-MM-dd");
-        let curTimeStr = now.setLocale("en-US").toFormat(timeFormat);
+
+        const dashDateFormat = lz ? "yyyy-MM-dd" : "yyyy-M-d";
+        const dashTimeFormat = u24
+            ? (lz ? "HH:mm:ss" : "H:mm:ss")
+            : (lz ? "hh:mm:ss a" : "h:mm:ss a");
+        const offsetFormat = lz ? "ZZ" : "Z";
+
+        const curDateStr = now.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') + ", " + now.toFormat(dashDateFormat);
+        let curTimeStr = now.setLocale("en-US").toFormat(dashTimeFormat);
+
         const currentUTC = now.toUTC();
         const isLeapSecondDay = leapSecondDates.some(ls => 
             ls.year === currentUTC.year && 
@@ -1049,13 +1058,13 @@
         const originDisplayStr = (bdInput && bdInput._flatpickr && bdInput._flatpickr.altInput) 
             ? bdInput._flatpickr.altInput.value 
             : iv;
-        const nowDisplayStr = now.toFormat("yyyy-MM-dd") + ", " + curTimeStr;
+        const standardTimeFormat = u24 ? "HH:mm:ss" : "hh:mm:ss a";
+        const nowDisplayStr = now.toFormat("yyyy-MM-dd") + ", " + now.setLocale("en-US").toFormat(standardTimeFormat);
         const originAPM = getAPM(bd, originDisplayStr, tz, u24);
         const nowAPM = getAPM(now, nowDisplayStr, targetTz, u24);
         const physicalDiffMs = nowAPM - originAPM;
         let physicalSeconds = physicalDiffMs / 1000;
         const f = (n) => uc ? (Math.trunc(n) + 0).toLocaleString('en-US') : (Math.trunc(n) + 0).toString();
-        const rawUnixMsForOdo = now.toMillis() - bd.toMillis();
         const rawUnixMs = now.toMillis() - bd.toMillis();
         const leapDeltaMs = physicalDiffMs - rawUnixMs;
         const adjustedNow = now.plus({ milliseconds: leapDeltaMs });
@@ -1095,13 +1104,14 @@
         }
         document.getElementById('r-detailed').innerHTML = `<span class="detail-date" style="font-size: ${curUniformScale * 1}em;">${datePart} </span><span class="detail-time" style="font-size: ${curUniformScale * 1}em;">${timePart}</span>`;
         document.getElementById('r-current-time').innerHTML = `<span class="detail-date" style="font-size: ${curUniformScale}em;">${curDateStr}, </span> <span class="detail-time" style="font-size: ${curUniformScale}em;">${curTimeStr}</span>`;
-        document.getElementById('r-time-offset').innerHTML = `<span style="font-size: ${curUniformScale}em;">(UTC ${now.toFormat("ZZ")})</span>`;
+        document.getElementById('r-time-offset').innerHTML = `<span style="font-size: ${curUniformScale}em;">(UTC ${now.toFormat(offsetFormat)})</span>`;
         sessionStorage.setItem('odo_birthdate', iv);
         sessionStorage.setItem('odo_tz', tz);
         sessionStorage.setItem('odo_targetTz', document.getElementById('targetTzLocation').value);
         sessionStorage.setItem('odo_commas', uc);
         sessionStorage.setItem('odo_24hr', u24);
         sessionStorage.setItem('odo_leap', document.getElementById('toggleLeapSec').checked);
+        sessionStorage.setItem('odo_leading_zeros', lz);
     }
     document.getElementById('btn-now').addEventListener('click', () => {
         const now = DateTime.local().plus({ milliseconds: timeOffset }).setZone(document.getElementById('tzLocation').value).startOf('second');
@@ -1186,10 +1196,13 @@
     }
     document.getElementById('toggle24hr').addEventListener('change', updateTimeFormat);
     document.getElementById('toggleLeapSec').addEventListener('change', () => {
-    updateTimeFormat();
-    calculate();
-    lastActiveMilestoneInput = null;
-    syncMilestones(null, null);
+        updateTimeFormat();
+        calculate();
+        lastActiveMilestoneInput = null;
+        syncMilestones(null, null);
+    });
+    document.getElementById('toggleLeadingZeros').addEventListener('change', () => {
+        calculate();
     });
     const savedCommas = sessionStorage.getItem('odo_commas');
     const saved24hr = sessionStorage.getItem('odo_24hr');
@@ -1197,11 +1210,13 @@
     const savedTargetTz = sessionStorage.getItem('odo_targetTz');
     const savedBirthDate = sessionStorage.getItem('odo_birthdate');
     const savedLeap = sessionStorage.getItem('odo_leap');
+    const savedLeadingZeros = sessionStorage.getItem('odo_leading_zeros');
     if (savedCommas !== null) document.getElementById('toggleCommas').checked = (savedCommas === 'true');
     if (saved24hr !== null) document.getElementById('toggle24hr').checked = (saved24hr === 'true');
     if (savedTz) document.getElementById('tzLocation').value = savedTz;
     if (savedTargetTz) document.getElementById('targetTzLocation').value = savedTargetTz;
     if (savedLeap !== null) document.getElementById('toggleLeapSec').checked = (savedLeap === 'true');
+    if (savedLeadingZeros !== null) document.getElementById('toggleLeadingZeros').checked = (savedLeadingZeros === 'true');
     updateTimeFormat(); 
     const currentYearNum = new Date().getFullYear();
     const newYearString = `${currentYearNum}-01-01T00:00:00`;
@@ -1224,10 +1239,10 @@
         syncTime();
     }, SYNC_INTERVAL_MS);
     document.getElementById("current-year").innerText = new Date().getFullYear();
-        const yearText = document.getElementById("current-year");
-            if (yearText) {
-            yearText.innerText = new Date().getFullYear();
-        }
+    const yearText = document.getElementById("current-year");
+    if (yearText) {
+        yearText.innerText = new Date().getFullYear();
+    }
     // Easter Egg for DESKTOP ONLY
     let typedKeys = '';
     const easterEggs = {
