@@ -686,10 +686,18 @@ input:invalid {
         gap: 8px; 
     }
     .settings-panel {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        column-gap: 24px;
+        row-gap: 8px;
         width: 100%;
-        max-width: 300px;
+        max-width: 240px;
         margin: 0 auto;
-        justify-content: space-between;
+        justify-items: start;
+    }
+    .settings-panel .toggle-wrapper:nth-child(even) {
+        justify-self: end;
+        flex-direction: row-reverse;
     }
 }
 </style>
