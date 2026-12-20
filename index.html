@@ -123,7 +123,7 @@
             <div class="row-main"><span class="row-label">Years</span> <span id="r-year" class="bold-number">0</span></div>
             <div class="milestone-container"><div class="ms-date-group"><input type="datetime-local" class="ms-date-input" step="1"><span class="ms-dow" style="color: #634E34;">EEE</span></div><input type="text" class="ms-input" placeholder="&plusmn;0.00000000"></div>
         </div>
-    </div> <div class="half-container" id="extraPanel">
+    </div> <div class="results half-container" id="extraPanel">
         <div class="detailed-row" id="r-detailed">Loading...</div>
             <div class="current-group">
                 <div class="current-time" id="r-current-time">--</div>
@@ -1018,27 +1018,34 @@
         const targetTz = document.getElementById('targetTzLocation').value;
         const rp = document.getElementById('resultsPanel');
         const ep = document.getElementById('extraPanel');
-        const dr = document.getElementById('r-detailed');
         const md = document.getElementById('main-dow');
         const uc = document.getElementById('toggleCommas').checked;
         const u24 = document.getElementById('toggle24hr').checked;
         const lz = document.getElementById('toggleLeadingZeros').checked;
-        const useLeaps = document.getElementById('toggleLeapSec').checked;
-        if (ep) ep.style.display = 'flex';
+        if (!iv) { rp.style.display = 'none'; ep.style.display = 'none'; md.innerText = 'EEE'; md.style.color = '#634E34'; return; }
+        const bd = DateTime.fromISO(iv, { zone: tz }).startOf('second');
+        md.innerText = (bd.isValid && bd.year >= 1) ? bd.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') : 'EEE';
+        md.style.color = (bd.isValid && bd.year >= 1) ? '#E0CBB9' : '#634E34';
         const now = DateTime.local().plus({ milliseconds: timeOffset }).setZone(targetTz).startOf('second');
+        if (!bd.isValid || bd.year < 0000 || bd.year > 9999) { rp.style.display = 'none'; ep.style.display = 'none'; return; }
+        rp.style.display = 'flex'; ep.style.display = 'flex';
+
         const dashDateFormat = lz ? "yyyy-MM-dd" : "yyyy-M-d";
         const dashTimeFormat = u24
             ? (lz ? "HH:mm:ss" : "H:mm:ss")
             : (lz ? "hh:mm:ss a" : "h:mm:ss a");
         const offsetFormat = lz ? "ZZ" : "Z";
+
         const curDateStr = now.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') + ", " + now.toFormat(dashDateFormat);
         let curTimeStr = now.setLocale("en-US").toFormat(dashTimeFormat);
+
         const currentUTC = now.toUTC();
-        const isLeapSecondDay = leapSecondDates.some(ls =>
-            ls.year === currentUTC.year &&
-            ls.month === currentUTC.month &&
+        const isLeapSecondDay = leapSecondDates.some(ls => 
+            ls.year === currentUTC.year && 
+            ls.month === currentUTC.month && 
             ls.day === currentUTC.day
         );
+        const useLeaps = document.getElementById('toggleLeapSec').checked;
         if (useLeaps && isLeapSecondDay && currentUTC.hour === 23 && currentUTC.minute === 59 && currentUTC.second === 59) {
             window.leapTickCount = (window.leapTickCount || 0) + 1;
             if (window.leapTickCount > 1) {
@@ -1047,49 +1054,16 @@
         } else {
             window.leapTickCount = 0;
         }
-        const monoSafeLimit = 28;
-        let curDateScale = curDateStr.length > monoSafeLimit ? Math.max(monoSafeLimit / curDateStr.length, 0.60) : 1;
-        let curTimeScale = curTimeStr.length > monoSafeLimit ? Math.max(monoSafeLimit / curTimeStr.length, 0.60) : 1;
-        let curUniformScale = Math.min(curDateScale, curTimeScale);
-        if (window.innerWidth > 1366) {
-            curUniformScale = 1;
-        }
-        document.getElementById('r-current-time').innerHTML = `<span class="detail-date" style="font-size: ${curUniformScale}em;">${curDateStr}, </span> <span class="detail-time" style="font-size: ${curUniformScale}em;">${curTimeStr}</span>`;
-        document.getElementById('r-time-offset').innerHTML = `<span style="font-size: ${curUniformScale}em;">(UTC ${now.toFormat(offsetFormat)})</span>`;
-        sessionStorage.setItem('odo_birthdate', iv);
-        sessionStorage.setItem('odo_tz', tz);
-        sessionStorage.setItem('odo_targetTz', targetTz);
-        sessionStorage.setItem('odo_commas', uc);
-        sessionStorage.setItem('odo_24hr', u24);
-        sessionStorage.setItem('odo_leap', useLeaps);
-        sessionStorage.setItem('odo_leading_zeros', lz);
-        if (!iv) {
-            rp.style.display = 'none';
-            if (dr) dr.style.display = 'none';
-            md.innerText = 'EEE';
-            md.style.color = '#634E34';
-            return;
-        }
-        const bd = DateTime.fromISO(iv, { zone: tz }).startOf('second');
-        md.innerText = (bd.isValid && bd.year >= 1) ? bd.setLocale("en-US").toFormat("EEE").toUpperCase().replace('.', '') : 'EEE';
-        md.style.color = (bd.isValid && bd.year >= 1) ? '#E0CBB9' : '#634E34';
-        if (!bd.isValid || bd.year < 0 || bd.year > 9999) {
-            rp.style.display = 'none';
-            if (dr) dr.style.display = 'none';
-            return;
-        }
-        rp.style.display = 'flex';
-        if (dr) dr.style.display = 'flex';
         const bdInput = document.getElementById('birthdatetime');
-        const originDisplayStr = (bdInput && bdInput._flatpickr && bdInput._flatpickr.altInput)
-            ? bdInput._flatpickr.altInput.value
+        const originDisplayStr = (bdInput && bdInput._flatpickr && bdInput._flatpickr.altInput) 
+            ? bdInput._flatpickr.altInput.value 
             : iv;
         const standardTimeFormat = u24 ? "HH:mm:ss" : "hh:mm:ss a";
         const nowDisplayStr = now.toFormat("yyyy-MM-dd") + ", " + now.setLocale("en-US").toFormat(standardTimeFormat);
         const originAPM = getAPM(bd, originDisplayStr, tz, u24);
         const nowAPM = getAPM(now, nowDisplayStr, targetTz, u24);
         const physicalDiffMs = nowAPM - originAPM;
-        const physicalSeconds = physicalDiffMs / 1000;
+        let physicalSeconds = physicalDiffMs / 1000;
         const f = (n) => uc ? (Math.trunc(n) + 0).toLocaleString('en-US') : (Math.trunc(n) + 0).toString();
         const rawUnixMs = now.toMillis() - bd.toMillis();
         const leapDeltaMs = physicalDiffMs - rawUnixMs;
@@ -1109,18 +1083,26 @@
         document.getElementById('r-month').innerText = f(totalMonths);
         document.getElementById('r-year').innerText  = f(totalYears);
         const dd = adjustedNow.toUTC().diff(bd.toUTC(), ['years', 'months', 'weeks', 'days', 'hours', 'minutes', 'seconds']);
+        let displaySeconds = dd.seconds;
+        let displayMinutes = dd.minutes;
+        let displayHours = dd.hours;
+        let displayDays = dd.days;
         const p = (val, unit) => { const num = Math.trunc(val) + 0; return new Intl.NumberFormat(navigator.language, { style: 'unit', unit: unit, unitDisplay: 'long', numberingSystem: 'latn' }).format(num); };
-        const datePart = `${p(dd.years, 'year')} ${p(dd.months, 'month')} ${p(dd.weeks, 'week')} ${p(dd.days, 'day')}`;
-        const timePart = `${p(dd.hours, 'hour')} ${p(dd.minutes, 'minute')} ${p(dd.seconds, 'second')}`;
-        const detailSafeLimit = 28;
+        const datePart = `${p(dd.years, 'year')} ${p(dd.months, 'month')} ${p(dd.weeks, 'week')} ${p(displayDays, 'day')}`;
+        const timePart = `${p(displayHours, 'hour')} ${p(displayMinutes, 'minute')} ${p(displaySeconds, 'second')}`;
+        const detailSafeLimit = 28; 
         let dateScale = datePart.length > detailSafeLimit ? Math.max(detailSafeLimit / datePart.length, 0.55) : 1;
         let timeScale = timePart.length > detailSafeLimit ? Math.max(detailSafeLimit / timePart.length, 0.55) : 1;
         let detailUniformScale = Math.min(dateScale, timeScale);
+        const monoSafeLimit = 28; 
+        let curDateScale = curDateStr.length > monoSafeLimit ? Math.max(monoSafeLimit / curDateStr.length, 0.60) : 1;
+        let curTimeScale = curTimeStr.length > monoSafeLimit ? Math.max(monoSafeLimit / curTimeStr.length, 0.60) : 1;
+        let curUniformScale = Math.min(curDateScale, curTimeScale);
         if (window.innerWidth > 1366) {
             detailUniformScale = 1;
             curUniformScale = 1;
         }
-        document.getElementById('r-detailed').innerHTML = `<span class="detail-date" style="font-size: ${detailUniformScale}em;">${datePart} </span><span class="detail-time" style="font-size: ${detailUniformScale}em;">${timePart}</span>`;
+        document.getElementById('r-detailed').innerHTML = `<span class="detail-date" style="font-size: ${curUniformScale * 1}em;">${datePart} </span><span class="detail-time" style="font-size: ${curUniformScale * 1}em;">${timePart}</span>`;
         document.getElementById('r-current-time').innerHTML = `<span class="detail-date" style="font-size: ${curUniformScale}em;">${curDateStr}, </span> <span class="detail-time" style="font-size: ${curUniformScale}em;">${curTimeStr}</span>`;
         document.getElementById('r-time-offset').innerHTML = `<span style="font-size: ${curUniformScale}em;">(UTC ${now.toFormat(offsetFormat)})</span>`;
         sessionStorage.setItem('odo_birthdate', iv);
