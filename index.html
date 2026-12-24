@@ -144,7 +144,7 @@
     let intervalId;
     let timeOffset = 0; 
     let syncRetries = 0;
-    const MAX_SYNC_RETRIES = 1;
+    const MAX_SYNC_RETRIES = 2;
     const SYNC_INTERVAL_MS = 30 * 60 * 1000;
     const handleManualTyping = (e, instance) => {
         const val = e.target.value;
@@ -653,32 +653,61 @@
         tzSelect.appendChild(option1);
         targetTzSelect.appendChild(option2);
     });
-    async function syncTime() {
-        if (syncRetries >= MAX_SYNC_RETRIES) {
-            document.getElementById('sync-warning').style.display = 'block';
+    const SYNC_TIMEOUT_MS = 4000;
+    const SYNC_SAMPLES = 3;
+    async function fetchSample() {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), SYNC_TIMEOUT_MS);
+        const t0 = performance.now();
+        const wall0 = Date.now();
+        try {
+            const res = await fetch('https://time-proxy-1077347133188.us-central1.run.app/time', {
+                cache: 'no-store',
+                signal: controller.signal
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const t1 = performance.now();
+            const rtt = t1 - t0;
+            const midpointWall = wall0 + rtt / 2;
+            return { offset: data.now - midpointWall, rtt };
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+    async function syncTime({ burst = false } = {}) {
+        const attempts = burst ? SYNC_SAMPLES : 1;
+        let best = null;
+
+        for (let i = 0; i < attempts; i++) {
+            try {
+                const sample = await fetchSample();
+                if (!best || sample.rtt < best.rtt) best = sample;
+            } catch (_) {
+            }
+        }
+        if (best) {
+            const shifted = Math.abs(best.offset - timeOffset) > 50;
+            timeOffset = best.offset;
+            syncRetries = 0;
+            document.getElementById('sync-warning').style.display = 'none';
+            if (shifted) {
+                calculate();
+                scheduleNextTick();
+            }
             return;
         }
-        try {
-            const start = performance.now();
-            const response = await fetch('https://time-proxy-1077347133188.us-central1.run.app/time', { cache: 'no-store' });
-            if (!response.ok) throw new Error("API Error");
-            const data = await response.json();
-            const serverMillis = data.now;
-            timeOffset = (serverMillis + (performance.now() - start) / 2) - Date.now();
-            document.getElementById('sync-warning').style.display = 'none';
-        } catch (err) { 
-            syncRetries++;
-            if (syncRetries >= MAX_SYNC_RETRIES) {
-                document.getElementById('sync-warning').style.display = 'block';
-            } else {
-                setTimeout(syncTime, 1500 * syncRetries);
-            }
+        syncRetries++;
+        if (syncRetries >= MAX_SYNC_RETRIES) {
+            document.getElementById('sync-warning').style.display = 'block';
+        } else {
+            setTimeout(() => syncTime({ burst: true }), 1500 * syncRetries);
         }
     }
     function startLocalEngine() {
         calculate();
         scheduleNextTick();
-        syncTime();
+        syncTime({ burst: true });
     }
     function scheduleNextTick() {
         const exactTime = Date.now() + timeOffset;
@@ -1261,6 +1290,16 @@
         syncRetries = 0;
         syncTime();
     }, SYNC_INTERVAL_MS);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            syncRetries = 0;
+            syncTime({ burst: true });
+        }
+    });
+    window.addEventListener('online', () => {
+        syncRetries = 0;
+        syncTime({ burst: true });
+    });
     document.getElementById("current-year").innerText = new Date().getFullYear();
     const yearText = document.getElementById("current-year");
     if (yearText) {
