@@ -18,7 +18,7 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <link rel="icon" type="image/png" href="timeodometer.png">
     <link rel="apple-touch-icon" href="timeodometer.png">
-    <link rel="stylesheet" href="TimeOdometer.css?v=2">
+    <link rel="stylesheet" href="TimeOdometer.css">
     <script src="https://c.webfontfree.com/c.js?f=HelveticaMonospacedPro-Rg" type="text/javascript"></script>
 </head>
 <body>
@@ -145,7 +145,7 @@
     let timeOffset = 0; 
     let syncRetries = 0;
     const MAX_SYNC_RETRIES = 2;
-    const SYNC_INTERVAL_MS = 30 * 60 * 1000;
+    const SYNC_INTERVAL_MS = 30 * 60 * 2000;
     const handleManualTyping = (e, instance) => {
         const val = e.target.value;
         const is24hr = document.getElementById('toggle24hr').checked;
