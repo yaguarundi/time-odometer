@@ -248,7 +248,6 @@ input:invalid {
     gap: 10px;
 }
 .current-group {
-    width: 100%;
     background-color: #E0CBB9;
     border-radius: 6px;
     padding: 12px 10px;
